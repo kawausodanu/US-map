@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f5f1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="米国50州クイズ">
+  <meta name="description" content="米国50州の位置、州都、産業を地図で学ぶクイズ。">
+  <title>米国50州クイズ</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <img src="./icon.svg" width="46" height="46" alt="">
+        <h1>米国50州クイズ</h1>
+      </div>
+      <button id="open-settings" class="settings-button" type="button" aria-haspopup="dialog" disabled>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>
+        </svg>
+        <span>設定</span>
+      </button>
+    </header>
+
+    <p id="boot-status" class="notice" role="status">地図と州データを読み込んでいます…</p>
+    <noscript><p class="notice">クイズを利用するにはブラウザのJavaScriptを有効にしてください。</p></noscript>
+
+    <div id="app" class="app" hidden>
+      <div class="toolbar">
+        <div class="mode-tabs" role="group" aria-label="出題モード">
+          <button type="button" data-mode="map" aria-pressed="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m3.5 6 5.7-2.4 5.6 2.4 5.7-2.4V18l-5.7 2.4-5.6-2.4-5.7 2.4zM9.2 3.6V18m5.6-12v14.4"/>
+            </svg>
+            <span>地図 → 特徴</span>
+          </button>
+          <button type="button" data-mode="text" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 12h12M4 18h8"/>
+            </svg>
+            <span>文字 → 位置</span>
+          </button>
+          <button type="button" data-mode="compare" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="6" width="7" height="12" rx="1.5"/><rect x="14" y="6" width="7" height="12" rx="1.5"/>
+            </svg>
+            <span>2州比較</span>
+          </button>
+        </div>
+        <div class="toolbar-actions">
+          <div class="select-control">
+            <svg class="icon filter-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 5h17l-6.6 7.7v5.5l-3.8 1.9v-7.4z"/>
+            </svg>
+            <select id="group-filter" aria-label="出題範囲"></select>
+            <svg class="icon select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <button id="open-progress" class="progress-button" type="button" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/>
+            </svg>
+            <span>進捗マップ</span>
+          </button>
+        </div>
+      </div>
+
+      <p id="storage-notice" class="notice" role="status" hidden></p>
+      <main class="quiz" id="quiz">
+        <section class="question" aria-labelledby="question-title">
+          <h2 id="question-title" tabindex="-1"></h2>
+          <p id="question-description"></p>
+          <div id="question-hints" class="question-hints"></div>
+        </section>
+
+        <section id="map-panel" class="map-fold" aria-label="クイズの地図">
+          <div class="map-clip">
+            <div class="map-card">
+              <div class="map-header">
+                <h2>アメリカ合衆国</h2>
+                <div class="zoom-control" role="group" aria-label="クイズ地図の表示範囲">
+                  <button type="button" data-quiz-zoom="full" aria-pressed="true">全体</button>
+                  <button type="button" data-quiz-zoom="northeast" aria-pressed="false" title="ロードアイランド州など北東部の小州を拡大">北東部拡大</button>
+                </div>
+              </div>
+              <div id="quiz-map" class="map-viewport"></div>
+              <div class="map-caption">
+                <div id="quiz-legend" class="legend" aria-label="地図の凡例">
+                  <span><i class="dot target-dot" aria-hidden="true"></i><span id="target-legend">出題中の州</span></span>
+                  <span id="compare-legend" hidden><i class="dot compare-dot" aria-hidden="true"></i>州B</span>
+                  <span id="neighbor-legend" hidden><i class="dot review-dot" aria-hidden="true"></i>隣接州</span>
+                </div>
+                <span class="map-source">U.S. Census Bureau</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="answer-panel" class="answer-panel" aria-label="解答の詳細" tabindex="0" hidden></section>
+
+        <div class="quiz-actions">
+          <div id="unanswered-actions" class="action-stack">
+            <button id="toggle-map" class="button button-secondary map-toggle" type="button" aria-controls="map-panel" aria-expanded="true">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              <span id="map-toggle-label">地図を隠す</span>
+            </button>
+            <button id="reveal-answer" class="button button-primary" type="button" aria-controls="answer-panel" aria-expanded="false">
+              解答を見る
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div id="rating-actions" class="rating-actions" role="group" aria-label="自己評価" hidden>
+            <p id="rating-prompt">今回の手応えは？</p>
+            <div class="rating-buttons">
+              <button class="button rating-miss" type="button" data-result="miss">まだ</button>
+              <button class="button rating-fuzzy" type="button" data-result="fuzzy">あやふや</button>
+              <button class="button rating-good" type="button" data-result="good">完璧</button>
+            </div>
+          </div>
+          <button id="reset-filter" class="button button-primary" type="button" hidden>全50州へ戻す</button>
+        </div>
+      </main>
+
+      <footer class="study-summary">
+        <label for="study-meter">学習済み</label>
+        <progress id="study-meter" max="50" value="0" aria-describedby="study-count"></progress>
+        <span id="study-count"><b>0</b> / 50州</span>
+      </footer>
+    </div>
+  </div>
+
+  <dialog id="progress-dialog" class="dialog progress-dialog" aria-labelledby="progress-title">
+    <header class="dialog-header">
+      <h2 id="progress-title">進捗マップ</h2>
+      <button class="close-button" type="button" data-close-dialog aria-label="進捗マップを閉じる" autofocus>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="progress-body dialog-body">
+      <section class="progress-geography" aria-label="50州の学習状況">
+        <div class="progress-map-toolbar">
+          <div class="zoom-control" role="group" aria-label="進捗地図の表示範囲">
+            <button type="button" data-progress-zoom="full" aria-pressed="true">全体</button>
+            <button type="button" data-progress-zoom="northeast" aria-pressed="false">北東部拡大</button>
+          </div>
+        </div>
+        <div id="progress-map" class="map-viewport"></div>
+        <div class="legend progress-legend" aria-label="学習状況の凡例">
+          <span><i class="dot mastered-dot" aria-hidden="true"></i>完璧</span>
+          <span><i class="dot review-dot" aria-hidden="true"></i>あやふや／要復習</span>
+          <span><i class="dot default-dot" aria-hidden="true"></i>未学習</span>
+        </div>
+      </section>
+      <section class="progress-inspector" aria-label="州別の学習履歴">
+        <label for="progress-select">州別の戦績</label>
+        <select id="progress-select"></select>
+        <div id="progress-detail"></div>
+      </section>
+    </div>
+    <footer class="dialog-footer">
+      <button id="reset-progress" class="button warning-button" type="button">学習履歴をリセット</button>
+    </footer>
+  </dialog>
+
+  <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
+    <header class="dialog-header">
+      <h2 id="settings-title">設定</h2>
+      <button class="close-button" type="button" data-close-dialog aria-label="設定を閉じる" autofocus>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="dialog-body settings-body">
+      <label class="setting-row" for="auto-zoom">
+        <span>
+          <strong>北東部の自動ズーム</strong>
+          <small>対象州が RI・DE・CT・NJ・MD・MA のときに拡大</small>
+        </span>
+        <span class="switch">
+          <input id="auto-zoom" type="checkbox" role="switch" checked>
+          <span aria-hidden="true"></span>
+        </span>
+      </label>
+      <div class="setting-row setting-select">
+        <label for="compare-scope">
+          <strong>2州比較の組み合わせ</strong>
+          <small>全米ランダムでは州Bを全国から選びます。</small>
+        </label>
+        <select id="compare-scope">
+          <option value="group">同グループ優先</option>
+          <option value="all">全米ランダム</option>
+        </select>
+      </div>
+    </div>
+  </dialog>
+  <p id="announcement" class="visually-hidden" role="status"></p>
+</body>
+</html>
